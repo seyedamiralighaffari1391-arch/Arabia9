@@ -5,15 +5,16 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'ARABIA.zip'
-      - '.github/workflows/deploy.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   deploy:
@@ -24,13 +25,26 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Get repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Extract ARABIA
         run: |
           mkdir -p dist
           unzip -o ARABIA.zip -d dist
+
+          if [ ! -f dist/index.html ]; then
+            ROOT=$(find dist -mindepth 2 -maxdepth 2 -name index.html -print -quit)
+            if [ -z "$ROOT" ]; then
+              echo "ERROR: index.html not found!"
+              exit 1
+            fi
+            FOLDER="${ROOT%/index.html}"
+            cp -a "$FOLDER"/. dist/
+          fi
+
+          test -f dist/index.html
+          echo "Website files are ready!"
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -40,6 +54,6 @@ jobs:
         with:
           path: dist
 
-      - name: Publish website
+      - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
